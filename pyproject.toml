@@ -1,0 +1,49 @@
+[build-system]
+requires = ["maturin>=1.7,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "tinytorch"
+version = "0.1.0"
+description = "Rust-backed implementation of the TinyTorch educational ML framework"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Tarek Allam" }]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Education",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = [
+    "numpy>=1.24.0,<3.0.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0.0",
+    "pytest-cov>=4.0.0",
+    "maturin>=1.7",
+]
+
+[project.urls]
+Upstream = "https://github.com/harvard-edge/cs249r_book"
+Book = "https://mlsysbook.ai/tinytorch"
+
+[tool.maturin]
+module-name = "tinytorch._rust"
+python-source = "python"
+features = ["pyo3/extension-module"]
+strip = true
+
+[tool.pytest.ini_options]
+minversion = "8.0"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+python_classes = ["Test*"]
+python_functions = ["test_*"]
+# To run the upstream conformance suite instead, invoke:
+#   pytest lib/cs249r_book/tinytorch/tests/01_tensor --no-header -p no:cacheprovider
+# (their conftest pre-validates export paths, so run it explicitly rather
+# than discovering it automatically from this repo root.)
