@@ -227,27 +227,27 @@ fn parse_reshape_args(args: &Bound<'_, PyTuple>) -> PyResult<Vec<isize>> {
 }
 
 fn resolve_reshape(total: usize, requested: &[isize]) -> PyResult<Vec<usize>> {
-    let neg_positions: Vec<usize> = requested
-        .iter()
-        .enumerate()
-        .filter_map(|(index, value)| if *value == -1 { Some(index) } else { None })
-        .collect();
-    if neg_positions.len() > 1 {
+    let mut inferred_count = 0;
+    for value in requested {
+        match *value {
+            -1 => inferred_count += 1,
+            n if n <= 0 => {
+                return Err(PyValueError::new_err(format!(
+                    "reshape received invalid dimension: {}",
+                    n
+                )));
+            }
+            _ => {}
+        }
+    }
+    if inferred_count > 1 {
         return Err(PyValueError::new_err(
             "reshape accepts at most one inferred dimension (-1)",
         ));
     }
-    for value in requested {
-        if *value < -1 || *value == 0 {
-            return Err(PyValueError::new_err(format!(
-                "reshape received invalid dimension: {}",
-                value
-            )));
-        }
-    }
     let known_product: isize = requested.iter().filter(|value| **value != -1).product();
-    let resolved: Vec<usize> = if neg_positions.is_empty() {
-        requested.iter().map(|value| *value as usize).collect()
+    let inferred_dim: usize = if inferred_count == 0 {
+        0
     } else {
         let total_signed = total as isize;
         if known_product == 0 || total_signed % known_product != 0 {
@@ -255,18 +255,12 @@ fn resolve_reshape(total: usize, requested: &[isize]) -> PyResult<Vec<usize>> {
                 "cannot infer size of -1 dimension: total element count is not divisible",
             ));
         }
-        let inferred = total_signed / known_product;
-        requested
-            .iter()
-            .map(|value| {
-                if *value == -1 {
-                    inferred as usize
-                } else {
-                    *value as usize
-                }
-            })
-            .collect()
+        (total_signed / known_product) as usize
     };
+    let resolved: Vec<usize> = requested
+        .iter()
+        .map(|value| if *value == -1 { inferred_dim } else { *value as usize })
+        .collect();
     let resolved_product: usize = resolved.iter().product();
     if resolved_product != total {
         return Err(PyValueError::new_err(format!(
